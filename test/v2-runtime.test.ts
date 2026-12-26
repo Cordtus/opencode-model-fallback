@@ -406,6 +406,20 @@ test("v2 successful native step permits attempt counters to restart without rese
   expect(h.child.model.id).toBe("c");
 });
 
+test("v2 prompt switches an unavailable start model before the runner selects it", async () => {
+  const settings = structuredClone(config);
+  settings.agents.worker.chain[0].model = "mock/missing#high";
+  const { hooks, child, changes } = await harness(true, settings);
+  child.model = { providerID: "mock", id: "missing", variant: "high" };
+  await hooks.prompt({ sessionID: child.id });
+  expect(changes).toEqual([
+    { sessionID: "ses_child", model: { providerID: "mock", id: "b", variant: "low" } },
+  ]);
+  expect(child.model).toEqual({ providerID: "mock", id: "b", variant: "low" });
+  await hooks.prompt({ sessionID: child.id });
+  expect(changes).toHaveLength(1);
+});
+
 test("v2 resolves an unavailable start model to the next available chain step", async () => {
   const settings = structuredClone(config);
   settings.agents.worker.chain[0].model = "mock/missing#high";

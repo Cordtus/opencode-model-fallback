@@ -150,15 +150,14 @@ export default {
       await ctx.session.hook("prompt", async (event) => {
         const session = await ctx.session.get({ sessionID: event.sessionID });
         const chain = session.agent ? config.agents[session.agent]?.chain : undefined;
-        if (
-          !session.parentID ||
-          !chain ||
-          !session.model ||
-          (unavailableUntil.get(key(session.model)) ?? 0) <= Date.now()
-        )
-          return;
+        if (!session.parentID || !chain || !session.model) return;
         const index = chain.findIndex((step) => matches(session.model!, step.model));
         if (index < 0 || !session.agent || !(await isSubagent(session.agent))) return;
+        const { data: models } = await ctx.model.list();
+        const cooled = (unavailableUntil.get(key(session.model)) ?? 0) > Date.now();
+        const isAvailable = available(models, session.model);
+        if (cooled === false && isAvailable) return;
+        if (!isAvailable) unavailableUntil.set(key(session.model), Date.now() + config.cooldownMs);
         const state = stateFor(event.sessionID, index);
         if (state.stopped || state.index !== index) return;
         const target = await next(chain, state);
